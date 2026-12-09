@@ -1,0 +1,288 @@
+﻿using System;
+using System.Data;
+using Microsoft.Data.SqlClient;
+using Rosterly_HR.Data;
+using Rosterly_HR.Models;
+using Rosterly_HR.Security;
+
+namespace Rosterly_HR.Services
+{
+    
+    public static class AuthService
+    {
+        
+        public static User Login(string username, string password, out string message)
+        {
+            message = "";
+
+            
+            User user = FindUser(username);
+            if (user == null)
+            {
+                message = "Username or password is incorrect.";
+                return null;
+            }
+
+          
+            if (user.LockedUntil.HasValue && user.LockedUntil.Value > DateTime.Now)
+            {
+                message = "Account locked. Try again after " + user.LockedUntil.Value.ToString("HH:mm") + ".";
+                return null;
+            }
+
+            
+            if (!PasswordHasher.Verify(password, user.PasswordHash))
+            {
+                user.FailedAttempts = user.FailedAttempts + 1;
+                DateTime? lockUntil = null;
+
+                if (user.FailedAttempts >= BusinessRules.MaxFailedAttempts)
+                {
+                    lockUntil = DateTime.Now.AddMinutes(BusinessRules.LockMinutes);
+                    user.FailedAttempts = 0;
+                    message = "Too many failed attempts. Account locked until " + lockUntil.Value.ToString("HH:mm") + ".";
+                }
+                else
+                {
+                    message = "Username or password is incorrect.";
+                }
+
+                SaveLockState(user.UserId, user.FailedAttempts, lockUntil);
+                return null;
+            }
+
+            
+            if (user.EmployeeId.HasValue)
+            {
+                string status = GetEmployeeStatus(user.EmployeeId.Value);
+
+                if (status == "Pending")
+                {
+                    message = "Your account is waiting for approval.";
+                    return null;
+                }
+                if (status == "Inactive")
+                {
+                    message = "This account is inactive.";
+                    return null;
+                }
+            }
+
+           
+            SaveLockState(user.UserId, 0, null);
+            user.FailedAttempts = 0;
+            user.LockedUntil = null;
+            return user;
+        }
+
+        // Creates a Pending employee and a login for them. HR must approve the account.
+        public static bool Register(string fullName, string username, string email, string password,
+            string jobTitle, int departmentId, out string message)
+        {
+            message = "";
+
+            
+            string name = fullName.Trim();
+            string user = username.Trim();
+            string mail = email.Trim();
+            string title = jobTitle.Trim();
+
+            if (name == "" || user == "" || mail == "" || title == "")
+            {
+                message = "Fill in every field marked with *.";
+                return false;
+            }
+            if (user.Length < 3)
+            {
+                message = "Username must be at least 3 characters.";
+                return false;
+            }
+            if (!BusinessRules.IsValidEmail(mail))
+            {
+                message = "Enter a valid email address.";
+                return false;
+            }
+            if (password.Length < 8 || !HasDigit(password))
+            {
+                message = "Password must be at least 8 characters and include one number.";
+                return false;
+            }
+
+            using (SqlConnection conn = Db.GetConnection())
+            {
+                // Step 2: the username and the email must not exist yet.
+                SqlCommand checkUser = new SqlCommand("SELECT COUNT(*) FROM Users WHERE Username = @name", conn);
+                checkUser.Parameters.AddWithValue("@name", user);
+                if ((int)checkUser.ExecuteScalar() > 0)
+                {
+                    message = "That username is already taken.";
+                    return false;
+                }
+
+                SqlCommand checkEmail = new SqlCommand("SELECT COUNT(*) FROM Employees WHERE Email = @mail", conn);
+                checkEmail.Parameters.AddWithValue("@mail", mail);
+                if ((int)checkEmail.ExecuteScalar() > 0)
+                {
+                    message = "That email is already registered.";
+                    return false;
+                }
+
+                // Step 3: the department must be active.
+                SqlCommand checkDept = new SqlCommand(
+                    "SELECT COUNT(*) FROM Departments WHERE DepartmentId = @dept AND IsActive = 1", conn);
+                checkDept.Parameters.AddWithValue("@dept", departmentId);
+                if ((int)checkDept.ExecuteScalar() == 0)
+                {
+                    message = "Choose an active department.";
+                    return false;
+                }
+
+                // Step 4: split the full name into first name and last name.
+                string firstName = name;
+                string lastName = "";
+                int space = name.IndexOf(' ');
+                if (space > 0)
+                {
+                    firstName = name.Substring(0, space);
+                    lastName = name.Substring(space + 1).Trim();
+                }
+
+                // Step 5: save the employee and the login together. If one fails, neither is saved.
+                SqlTransaction tx = conn.BeginTransaction();
+                try
+                {
+                    SqlCommand addEmployee = new SqlCommand(
+                        "INSERT INTO Employees (FirstName, LastName, Email, JobTitle, DepartmentId, HireDate, MonthlySalary, AnnualLeaveBalance, Status) " +
+                        "VALUES (@first, @last, @mail, @title, @dept, GETDATE(), 0, 30, 'Pending'); " +
+                        "SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx);
+                    addEmployee.Parameters.AddWithValue("@first", firstName);
+                    addEmployee.Parameters.AddWithValue("@last", lastName);
+                    addEmployee.Parameters.AddWithValue("@mail", mail);
+                    addEmployee.Parameters.AddWithValue("@title", title);
+                    addEmployee.Parameters.AddWithValue("@dept", departmentId);
+                    int newEmployeeId = (int)addEmployee.ExecuteScalar();
+
+                    SqlCommand addUser = new SqlCommand(
+                        "INSERT INTO Users (Username, PasswordHash, Role, EmployeeId) " +
+                        "VALUES (@name, @hash, 'Employee', @employeeId)", conn, tx);
+                    addUser.Parameters.AddWithValue("@name", user);
+                    addUser.Parameters.AddWithValue("@hash", PasswordHasher.Hash(password));
+                    addUser.Parameters.AddWithValue("@employeeId", newEmployeeId);
+                    addUser.ExecuteNonQuery();
+
+                    tx.Commit();
+                }
+                catch (Exception)
+                {
+                    tx.Rollback();
+                    message = "Could not save the account. Please try again.";
+                    return false;
+                }
+            }
+
+            message = "Account created. An HR admin must approve it before you can sign in.";
+            return true;
+        }
+
+        // Reads one user from the database. Returns null if there is no such username.
+        private static User FindUser(string username)
+        {
+            User user = null;
+
+            using (SqlConnection conn = Db.GetConnection())
+            {
+                SqlCommand cmd = new SqlCommand(
+                    "SELECT UserId, Username, PasswordHash, Role, EmployeeId, FailedAttempts, LockedUntil " +
+                    "FROM Users WHERE Username = @name", conn);
+                cmd.Parameters.AddWithValue("@name", username);
+
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    if (reader.Read())
+                    {
+                        user = new User();
+                        user.UserId = reader.GetInt32(0);
+                        user.Username = reader.GetString(1);
+                        user.PasswordHash = reader.GetString(2);
+                        user.Role = reader.GetString(3);
+                        if (!reader.IsDBNull(4))
+                        {
+                            user.EmployeeId = reader.GetInt32(4);
+                        }
+                        user.FailedAttempts = reader.GetInt32(5);
+                        if (!reader.IsDBNull(6))
+                        {
+                            user.LockedUntil = reader.GetDateTime(6);
+                        }
+                    }
+                }
+
+                // HR admins also need their AdminId.
+                if (user != null && user.Role == "HRAdmin")
+                {
+                    user.AdminId = GetAdminId(conn, user.UserId);
+                }
+            }
+
+            return user;
+        }
+
+        private static int? GetAdminId(SqlConnection conn, int userId)
+        {
+            SqlCommand cmd = new SqlCommand("SELECT AdminId FROM Admins WHERE UserId = @id", conn);
+            cmd.Parameters.AddWithValue("@id", userId);
+
+            object result = cmd.ExecuteScalar();
+            if (result == null)
+            {
+                return null;
+            }
+            return (int)result;
+        }
+
+        private static string GetEmployeeStatus(int employeeId)
+        {
+            using (SqlConnection conn = Db.GetConnection())
+            {
+                SqlCommand cmd = new SqlCommand("SELECT Status FROM Employees WHERE EmployeeId = @id", conn);
+                cmd.Parameters.AddWithValue("@id", employeeId);
+                return (string)cmd.ExecuteScalar();
+            }
+        }
+
+        // Saves the failed-attempt count and the lock time for one user.
+        private static void SaveLockState(int userId, int failedAttempts, DateTime? lockedUntil)
+        {
+            using (SqlConnection conn = Db.GetConnection())
+            {
+                SqlCommand cmd = new SqlCommand(
+                    "UPDATE Users SET FailedAttempts = @failed, LockedUntil = @locked WHERE UserId = @id", conn);
+                cmd.Parameters.AddWithValue("@failed", failedAttempts);
+                cmd.Parameters.AddWithValue("@id", userId);
+
+                if (lockedUntil.HasValue)
+                {
+                    cmd.Parameters.AddWithValue("@locked", lockedUntil.Value);
+                }
+                else
+                {
+                    cmd.Parameters.AddWithValue("@locked", DBNull.Value);
+                }
+
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        private static bool HasDigit(string text)
+        {
+            foreach (char c in text)
+            {
+                if (char.IsDigit(c))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+}

@@ -199,18 +199,18 @@ namespace Rosterly_HR.Services
                 // Annual leave: the balance minus days already waiting for approval must cover this request.
                 if (leaveType == "Annual")
                 {
-                    SqlCommand balance = new SqlCommand(
+                    SqlCommand balanceQuery = new SqlCommand(
                         "SELECT AnnualLeaveBalance FROM Employees WHERE EmployeeId = @emp", conn);
-                    balance.Parameters.AddWithValue("@emp", employeeId);
-                    int left = (int)balance.ExecuteScalar();
+                    balanceQuery.Parameters.AddWithValue("@emp", employeeId);
+                    int annualBalance = (int)balanceQuery.ExecuteScalar();
 
-                    SqlCommand waiting = new SqlCommand(
+                    SqlCommand pendingQuery = new SqlCommand(
                         "SELECT ISNULL(SUM(WorkingDays), 0) FROM LeaveRequests " +
                         "WHERE EmployeeId = @emp AND LeaveType = 'Annual' AND Status = 'Pending'", conn);
-                    waiting.Parameters.AddWithValue("@emp", employeeId);
-                    int pendingDays = (int)waiting.ExecuteScalar();
+                    pendingQuery.Parameters.AddWithValue("@emp", employeeId);
+                    int pendingDays = (int)pendingQuery.ExecuteScalar();
 
-                    int available = left - pendingDays;
+                    int available = annualBalance - pendingDays;
                     if (days > available)
                     {
                         message = "You do not have enough annual leave. Days available: " + available + ".";

@@ -132,13 +132,7 @@ namespace Rosterly_HR.Services
 
             using (SqlConnection conn = Db.GetConnection())
             {
-                // The email must not belong to a different employee.
-                SqlCommand check = new SqlCommand(
-                    "SELECT COUNT(*) FROM Employees WHERE Email = @email AND EmployeeId <> @id", conn);
-                check.Parameters.AddWithValue("@email", emp.Email.Trim());
-                check.Parameters.AddWithValue("@id", emp.EmployeeId);
-
-                if ((int)check.ExecuteScalar() > 0)
+                if (EmailTaken(emp.Email, emp.EmployeeId))
                 {
                     message = "That email is already used by another employee.";
                     return false;
@@ -327,7 +321,7 @@ namespace Rosterly_HR.Services
                     continue;
                 }
 
-                if (emailsInFile.Contains(email.ToLower()) || EmailExists(email))
+                if (emailsInFile.Contains(email.ToLower()) || EmailTaken(email, 0))
                 {
                     errors.Add(where + "the email is already used: " + email);
                     continue;
@@ -455,13 +449,16 @@ namespace Rosterly_HR.Services
             return 0;
         }
 
-        // True when this email is already in the database.
-        private static bool EmailExists(string email)
+        
+        // True when another employee already uses this email. Pass 0 when adding a new employee.
+        private static bool EmailTaken(string email, int exceptEmployeeId)
         {
             using (SqlConnection conn = Db.GetConnection())
             {
-                SqlCommand cmd = new SqlCommand("SELECT COUNT(*) FROM Employees WHERE Email = @email", conn);
-                cmd.Parameters.AddWithValue("@email", email);
+                SqlCommand cmd = new SqlCommand(
+                    "SELECT COUNT(*) FROM Employees WHERE Email = @email AND EmployeeId <> @id", conn);
+                cmd.Parameters.AddWithValue("@email", email.Trim());
+                cmd.Parameters.AddWithValue("@id", exceptEmployeeId);
                 return (int)cmd.ExecuteScalar() > 0;
             }
         }

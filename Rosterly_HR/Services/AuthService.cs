@@ -75,36 +75,49 @@ namespace Rosterly_HR.Services
             return user;
         }
 
+        //a new method for checking details of sign up
+        // Checks the sign up fields. Returns the first problem found, or an empty string when all are valid.
+        private static string CheckSignUpDetails(string name, string user, string mail, string title, string password)
+        {
+            if (name == "" || user == "" || mail == "" || title == "")
+            {
+                return "Fill in every field marked with *.";
+            }
+
+            if (user.Length < 3)
+            {
+                return "Username must be at least 3 characters.";
+            }
+
+            if (!BusinessRules.IsValidEmail(mail))
+            {
+                return "Enter a valid email address.";
+            }
+
+            if (password.Length < 8 || !HasDigit(password))
+            {
+                return "Password must be at least 8 characters and include one number.";
+            }
+
+            return "";
+        }
+
         // Creates a Pending employee and a login for them. HR must approve the account.
         public static bool Register(string fullName, string username, string email, string password,
-            string jobTitle, int departmentId, out string message)
+    string jobTitle, int departmentId, out string message)
         {
             message = "";
 
-            
             string name = fullName.Trim();
             string user = username.Trim();
             string mail = email.Trim();
             string title = jobTitle.Trim();
 
-            if (name == "" || user == "" || mail == "" || title == "")
+            // Step 1: check the form fields. The checks are in CheckSignUpDetails.
+            string problem = CheckSignUpDetails(name, user, mail, title, password);
+            if (problem != "")
             {
-                message = "Fill in every field marked with *.";
-                return false;
-            }
-            if (user.Length < 3)
-            {
-                message = "Username must be at least 3 characters.";
-                return false;
-            }
-            if (!BusinessRules.IsValidEmail(mail))
-            {
-                message = "Enter a valid email address.";
-                return false;
-            }
-            if (password.Length < 8 || !HasDigit(password))
-            {
-                message = "Password must be at least 8 characters and include one number.";
+                message = problem;
                 return false;
             }
 

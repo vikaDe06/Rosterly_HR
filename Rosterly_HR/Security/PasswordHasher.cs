@@ -13,7 +13,7 @@ namespace Rosterly_HR.Security
 
         public static string Hash(string password)
         {
-            // Make a random salt, so two users with the same password get different hashes.
+            // Make a random salt, so two users   the same password get different hashes.
             byte[] salt = new byte[SaltSize];
             using (RandomNumberGenerator rng = RandomNumberGenerator.Create())
             {

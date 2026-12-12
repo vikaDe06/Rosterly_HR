@@ -84,7 +84,7 @@ namespace Rosterly_HR.Services
                 return "Fill in every field marked with *.";
             }
 
-            if (user.Length < 3)
+            if (user.Length < BusinessRules.MinUsernameLength)
             {
                 return "Username must be at least 3 characters.";
             }
@@ -94,7 +94,7 @@ namespace Rosterly_HR.Services
                 return "Enter a valid email address.";
             }
 
-            if (password.Length < 8 || !HasDigit(password))
+            if (password.Length < BusinessRules.MinPasswordLength || !HasDigit(password))
             {
                 return "Password must be at least 8 characters and include one number.";
             }
@@ -166,8 +166,9 @@ namespace Rosterly_HR.Services
                 {
                     SqlCommand addEmployee = new SqlCommand(
                         "INSERT INTO Employees (FirstName, LastName, Email, JobTitle, DepartmentId, HireDate, MonthlySalary, AnnualLeaveBalance, Status) " +
-                        "VALUES (@first, @last, @mail, @title, @dept, GETDATE(), 0, 30, 'Pending'); " +
+                        "VALUES (@first, @last, @mail, @title, @dept, GETDATE(), 0, @leave, 'Pending'); " +
                         "SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx);
+                    addEmployee.Parameters.AddWithValue("@leave", BusinessRules.AnnualLeaveDays);
                     addEmployee.Parameters.AddWithValue("@first", firstName);
                     addEmployee.Parameters.AddWithValue("@last", lastName);
                     addEmployee.Parameters.AddWithValue("@mail", mail);

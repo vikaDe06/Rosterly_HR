@@ -8,6 +8,8 @@ namespace Rosterly_HR.Services
         public const int StandardDailyHours = 8;       // hours above this are overtime
         public const decimal OvertimeMultiplier = 1.25m;
         public const int AnnualLeaveDays = 30;
+        public const int MinUsernameLength = 3;
+        public const int MinPasswordLength = 8;
         public const int MaxFailedAttempts = 3;
         public const int LockMinutes = 15;
 

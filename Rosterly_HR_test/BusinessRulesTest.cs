@@ -45,7 +45,7 @@ namespace Rosterly_HR.Tests
             Assert.AreEqual(1.5, hours, 0.0001);
         }
 
-        // TC06: 12,000 divided by 208, rounded to two decimals.
+        // TC06: salary payroll roundoff checking
         [TestMethod]
         public void HourlyRate_TwelveThousandSalary_ReturnsFiftySevenPointSixtyNine()
         {

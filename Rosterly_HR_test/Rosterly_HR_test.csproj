@@ -24,6 +24,7 @@
     <Compile Include="..\Rosterly_HR\Services\DepartmentService.cs" Link="DepartmentService.cs" />
     <Compile Include="..\Rosterly_HR\Services\EmployeeService.cs" Link="EmployeeService.cs" />
     <Compile Include="..\Rosterly_HR\Services\LeaveService.cs" Link="LeaveService.cs" />
+    <Compile Include="..\Rosterly_HR\Services\PayrollCalculator.cs" Link="PayrollCalculator.cs" />
     <Compile Include="..\Rosterly_HR\Services\PayrollService.cs" Link="PayrollService.cs" />
     <Compile Include="..\Rosterly_HR\Session.cs" Link="Session.cs" />
   </ItemGroup>

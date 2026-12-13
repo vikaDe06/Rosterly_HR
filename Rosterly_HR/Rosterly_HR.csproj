@@ -205,6 +205,7 @@
     <Compile Include="Services\DepartmentService.cs" />
     <Compile Include="Services\EmployeeService.cs" />
     <Compile Include="Services\LeaveService.cs" />
+    <Compile Include="Services\PayrollCalculator.cs" />
     <Compile Include="Services\PayrollService.cs" />
     <Compile Include="Session.cs" />
     <Compile Include="SignUpForm.cs">

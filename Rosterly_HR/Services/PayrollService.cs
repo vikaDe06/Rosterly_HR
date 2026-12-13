@@ -54,10 +54,7 @@ namespace Rosterly_HR.Services
                             AttendanceService.GetMonthTotals(conn, tx, employeeId, year, month,
                                 out lateMinutes, out overtimeHours);
 
-                            decimal hourly = BusinessRules.HourlyRate(salary);
-                            decimal overtimePay = Math.Round((decimal)overtimeHours * hourly * BusinessRules.OvertimeMultiplier, 2);
-                            decimal lateDeduction = Math.Round(lateMinutes / 60m * hourly, 2);
-                            decimal net = Math.Round(salary + overtimePay - lateDeduction, 2);
+                            PayrollResult pay = PayrollCalculator.Calculate(salary, overtimeHours, lateMinutes);
 
                             // Step 4: save the payslip.
                             SqlCommand insert = new SqlCommand(
@@ -69,10 +66,10 @@ namespace Rosterly_HR.Services
                             insert.Parameters.AddWithValue("@m", month);
                             insert.Parameters.AddWithValue("@base", salary);
                             insert.Parameters.AddWithValue("@hours", (decimal)overtimeHours);
-                            insert.Parameters.AddWithValue("@otpay", overtimePay);
                             insert.Parameters.AddWithValue("@late", lateMinutes);
-                            insert.Parameters.AddWithValue("@latepay", lateDeduction);
-                            insert.Parameters.AddWithValue("@net", net);
+                            insert.Parameters.AddWithValue("@otpay", pay.OvertimePay);
+                            insert.Parameters.AddWithValue("@latepay", pay.LateDeduction);
+                            insert.Parameters.AddWithValue("@net", pay.NetPay);
                             insert.ExecuteNonQuery();
 
                             created = created + 1;

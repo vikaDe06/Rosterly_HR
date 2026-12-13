@@ -1,18 +1,36 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MSTest" Version="4.0.2" />
+    <Compile Include="..\Rosterly_HR\Data\Db.cs" Link="Db.cs" />
+    <Compile Include="..\Rosterly_HR\Data\DbSeeder.cs" Link="DbSeeder.cs" />
+    <Compile Include="..\Rosterly_HR\Models\Admin.cs" Link="Admin.cs" />
+    <Compile Include="..\Rosterly_HR\Models\Attendance.cs" Link="Attendance.cs" />
+    <Compile Include="..\Rosterly_HR\Models\Department.cs" Link="Department.cs" />
+    <Compile Include="..\Rosterly_HR\Models\Employee.cs" Link="Employee.cs" />
+    <Compile Include="..\Rosterly_HR\Models\LeaveRequest.cs" Link="LeaveRequest.cs" />
+    <Compile Include="..\Rosterly_HR\Models\PayrollRecord.cs" Link="PayrollRecord.cs" />
+    <Compile Include="..\Rosterly_HR\Models\User.cs" Link="User.cs" />
+    <Compile Include="..\Rosterly_HR\Security\PasswordHasher.cs" Link="PasswordHasher.cs" />
+    <Compile Include="..\Rosterly_HR\Services\AttendanceService.cs" Link="AttendanceService.cs" />
+    <Compile Include="..\Rosterly_HR\Services\AuthService.cs" Link="AuthService.cs" />
+    <Compile Include="..\Rosterly_HR\Services\BusinessRules.cs" Link="BusinessRules.cs" />
+    <Compile Include="..\Rosterly_HR\Services\DepartmentService.cs" Link="DepartmentService.cs" />
+    <Compile Include="..\Rosterly_HR\Services\EmployeeService.cs" Link="EmployeeService.cs" />
+    <Compile Include="..\Rosterly_HR\Services\LeaveService.cs" Link="LeaveService.cs" />
+    <Compile Include="..\Rosterly_HR\Services\PayrollService.cs" Link="PayrollService.cs" />
+    <Compile Include="..\Rosterly_HR\Session.cs" Link="Session.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Rosterly_HR\Rosterly_HR.csproj" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <PackageReference Include="MSTest" Version="4.0.2" />
   </ItemGroup>
 
   <ItemGroup>

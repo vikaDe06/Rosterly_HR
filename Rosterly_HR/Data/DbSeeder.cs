@@ -11,7 +11,7 @@ namespace Rosterly_HR.Data
             using (SqlConnection conn = Db.GetConnection())
             {
                 
-                SqlCommand count = new SqlCommand("SELECT COUNT(*) FROM Users", conn);
+                SqlCommand count = new SqlCommand("SELECT COUNT(*) FROM Users", conn);//demo accounnt creation
                 int total = (int)count.ExecuteScalar();
                 if (total > 0)
                 {
